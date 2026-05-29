@@ -1,0 +1,42 @@
+# 本地开发基础依赖：PostgreSQL (pgvector) + Redis
+name: ragent-dev-infra
+
+services:
+  postgres:
+    container_name: ragent-postgres
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ragent
+    ports:
+      - "5432:5432"
+    volumes:
+      - ragent-pg-data:/var/lib/postgresql/data
+      - ../../database/schema_pg.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../../database/init_data_pg.sql:/docker-entrypoint-initdb.d/02-init_data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ragent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    container_name: ragent-redis
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/redis:7-alpine
+    command: ["redis-server", "--requirepass", "123456"]
+    ports:
+      - "6380:6379"  # 避免与本机 6379 Redis 冲突
+    volumes:
+      - ragent-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "123456", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  ragent-pg-data:
+  ragent-redis-data:
